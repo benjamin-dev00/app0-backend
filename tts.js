@@ -4,7 +4,7 @@ const WebSocket = require('ws');
 const http = require('http');
 
 const PORT = process.env.PORT || 3000;
-const MINIMAX_API_KEY = process.env.MINIMAX_API_KEY;
+const MINIMAX_API_KEY = process.env.MINIMAX_API;
 
 if (!MINIMAX_API_KEY) {
     console.error("Error: MINIMAX_API_KEY environment variable is missing.");
