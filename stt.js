@@ -1,12 +1,11 @@
 // server.js
-require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: '.env' });
 const http = require('http');
 const WebSocket = require('ws');
 const { v4: uuidv4 } = require('uuid');
 const zlib = require('zlib');
 
 // === CONFIG ===
-// Make sure DOUBAO_SPEECH_TO_TXT_API is set in your .env.local file
 const API_KEY = process.env.DOUBAO_SPEECH_TO_TXT_API; 
 const RESOURCE_ID = "volc.seedasr.sauc.duration";
 const WS_URL = "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async";
@@ -35,7 +34,7 @@ wss.on('connection', (clientWs) => {
   console.log("[WS Backend] Browser connected");
 
   if (!API_KEY) {
-    console.error("[WS Backend] Error: DOUBAO_SPEECH_TO_TXT_API is not set in .env.local");
+    console.error("[WS Backend] Error: DOUBAO_SPEECH_TO_TXT_API is not set in .env");
     clientWs.send(JSON.stringify({ error: "Server missing API Key" }));
     clientWs.close();
     return;
