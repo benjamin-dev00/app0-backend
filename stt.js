@@ -6,7 +6,7 @@ const { v4: uuidv4 } = require('uuid');
 const zlib = require('zlib');
 
 // === CONFIG ===
-const API_KEY = process.env.DOUBAO_SPEECH_TO_TXT_API; 
+const API_KEY = process.env.DOUBAO_API; 
 const RESOURCE_ID = "volc.seedasr.sauc.duration";
 const WS_URL = "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async";
 const PORT = process.env.PORT || 3001; 
@@ -34,7 +34,7 @@ wss.on('connection', (clientWs) => {
   console.log("[WS Backend] Browser connected");
 
   if (!API_KEY) {
-    console.error("[WS Backend] Error: DOUBAO_SPEECH_TO_TXT_API is not set in .env");
+    console.error("[WS Backend] Error: DOUBAO_API is not set in .env");
     clientWs.send(JSON.stringify({ error: "Server missing API Key" }));
     clientWs.close();
     return;
