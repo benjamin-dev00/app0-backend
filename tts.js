@@ -1,12 +1,11 @@
-// tts.js
 require('dotenv').config({ path: '.env' });
 const http = require('http');
 const WebSocket = require('ws');
 const { v4: uuidv4 } = require('uuid');
+const url = require('url'); // <-- ADD THIS
 
 // === CONFIG ===
 const API_KEY = process.env.DOUBAO_API;
-// Make sure this matches the voice model you are using in your Volcengine console
 const RESOURCE_ID = "seed-tts-2.0"; 
 const WS_URL = "wss://openspeech.bytedance.com/api/v3/tts/bidirection";
 const PORT = process.env.TTS_PORT || 3002;
@@ -19,8 +18,17 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocket.Server({ server });
 
-wss.on('connection', (clientWs) => {
+// ADD 'req' parameter here to read the connection URL
+wss.on('connection', (clientWs, req) => {
   console.log("[TTS Backend] Android App connected");
+
+  // --- EXTRACT FORMAT FROM URL ---
+  // e.g., ws://localhost:3002/?format=mp3
+  const query = url.parse(req.url, true).query;
+  // Default to pcm, but allow mp3, wav, or ogg_opus
+  const audioFormat = query.format === 'mp3' ? 'mp3' : 'pcm'; 
+  console.log(`[TTS Backend] Requested Audio Format: ${audioFormat}`);
+  // -------------------------------
 
   if (!API_KEY) {
     console.error("[TTS Backend] Missing DOUBAO_API in .env");
@@ -48,10 +56,10 @@ wss.on('connection', (clientWs) => {
       EventType: "StartSession",
       session_id: sessionId,
       req_params: {
-        speaker: "ep_design_speech", // Replace with your exact Volcengine Voice ID
+        speaker: "ep_design_speech", 
         audio_params: {
-          format: "pcm",          // Changed to raw PCM for direct Android AudioTrack streaming
-          sample_rate: 24000,     // 24000 Hz is standard for seed-tts-2.0
+          format: audioFormat,    // <-- USE THE DYNAMIC FORMAT HERE
+          sample_rate: 24000,     
           enable_subtitle: false
         }
       }
@@ -60,7 +68,7 @@ wss.on('connection', (clientWs) => {
 
   // Relay streaming text from Android App to Volcengine
   clientWs.on('message', (data, isBinary) => {
-    if (isBinary) return; // We only expect text chunks from the client
+    if (isBinary) return; 
 
     const textChunk = data.toString();
     if (textChunk === "STOP") {
@@ -82,7 +90,6 @@ wss.on('connection', (clientWs) => {
 
   // Relay audio back to Android App
   volcWs.on('message', (message, isBinary) => {
-    // 1. If Volcengine sends raw binary frames, forward directly to Android as binary
     if (isBinary || Buffer.isBuffer(message)) {
       if (clientWs.readyState === WebSocket.OPEN) {
         clientWs.send(message, { binary: true });
@@ -90,18 +97,15 @@ wss.on('connection', (clientWs) => {
       return;
     }
 
-    // 2. If Volcengine sends JSON control messages
     try {
       const resp = JSON.parse(message.toString());
       
-      // If the JSON contains a base64 audio payload (depending on specific Volcengine MsgType)
       if (resp.EventType === "TTSResponse" && resp.payload && resp.payload.audio) {
          const audioBuffer = Buffer.from(resp.payload.audio, 'base64');
          if (clientWs.readyState === WebSocket.OPEN) {
              clientWs.send(audioBuffer, { binary: true });
          }
       } 
-      // Notify client when the audio stream is fully finished
       else if (resp.EventType === "SessionFinished") {
          if (clientWs.readyState === WebSocket.OPEN) {
              clientWs.send(JSON.stringify({ done: true }));
